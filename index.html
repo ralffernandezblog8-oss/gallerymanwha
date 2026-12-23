@@ -4,40 +4,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
     <title>My Photo Gallery</title>
 
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
 </head>
-
 <body>
 
     <h1>MY PHOTO GALLERY</h1>
 
     <div class="toolbar">
         <button id="storageBtn">Select Storage</button>
+        <button id="browserStorageBtn">Use Browser Storage</button>
         <button id="addBtn">Add Photos</button>
         <button id="editBtn">Edit Photos</button>
         <button id="deleteBtn">Delete Photos</button>
     </div>
 
-    <p id="status">Please select a storage folder first.</p>
+    <p id="status">Please select a storage option.</p>
 
-    <div id="photoForm" class="panel hidden">
+    <section id="photoForm" class="panel hidden">
         <h3 id="formTitle">Add Photo</h3>
 
-        <input type="text" id="photoName" placeholder="Enter photo name">
-        <input type="file" id="photoFile" accept="image/*">
+        <label for="photoName">Photo Name</label>
+        <input
+            type="text"
+            id="photoName"
+            placeholder="Enter photo name"
+            maxlength="100"
+        >
 
-        <button id="saveBtn">Save Photo</button>
-        <button id="cancelBtn">Cancel</button>
-    </div>
+        <label for="photoFile">Choose Photo</label>
+        <input
+            type="file"
+            id="photoFile"
+            accept="image/*"
+        >
 
-    <div id="selectionPanel" class="panel hidden">
+        <p id="fileHint" class="hint">
+            Choose an image from your device.
+        </p>
+
+        <div class="form-buttons">
+            <button id="saveBtn">Save Photo</button>
+            <button id="cancelBtn">Cancel</button>
+        </div>
+    </section>
+
+    <section id="selectionPanel" class="panel hidden">
         <p id="selectionText">Select a photo.</p>
-        <button id="confirmBtn">Confirm</button>
+
+        <button id="confirmBtn">Confirm Delete</button>
         <button id="cancelSelectionBtn">Cancel Selection</button>
-    </div>
+    </section>
 
     <div id="gallery" class="gallery"></div>
 

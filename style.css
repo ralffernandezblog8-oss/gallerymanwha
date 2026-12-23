@@ -6,7 +6,7 @@
 body {
     margin: 0;
     padding: 15px;
-    background: black;
+    background: #000000;
     color: #ADFF2F;
     font-family: Arial, sans-serif;
 }
@@ -14,6 +14,7 @@ body {
 h1 {
     text-align: center;
     color: #ADFF2F;
+    margin-bottom: 20px;
 }
 
 .toolbar {
@@ -23,10 +24,11 @@ h1 {
     margin-bottom: 15px;
 }
 
-button, input {
-    padding: 9px;
+button,
+input {
+    padding: 10px;
     border: 1px solid #ADFF2F;
-    background: black;
+    background: #000000;
     color: #ADFF2F;
     border-radius: 5px;
 }
@@ -39,18 +41,34 @@ button:hover {
     background: #263800;
 }
 
+button:active {
+    background: #405b00;
+}
+
+input[type="text"],
+input[type="file"] {
+    width: 100%;
+    margin-top: 7px;
+}
+
+input::placeholder {
+    color: #9abf50;
+}
+
 .gallery {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 12px;
+    margin-top: 20px;
 }
 
 .card {
-    border: 1px solid #ADFF2F;
+    min-width: 0;
     padding: 4px;
+    border: 1px solid #ADFF2F;
     border-radius: 5px;
     cursor: pointer;
-    min-width: 0;
+    overflow: hidden;
 }
 
 .card img {
@@ -58,14 +76,15 @@ button:hover {
     width: 100%;
     height: 120px;
     object-fit: cover;
+    background: #151515;
 }
 
 .photo-name {
+    padding: 5px 2px;
+    color: #ADFF2F;
     text-align: center;
     font-size: 13px;
-    padding: 5px 2px;
     overflow-wrap: anywhere;
-    color: #ADFF2F;
 }
 
 .card.selected {
@@ -75,28 +94,53 @@ button:hover {
 
 .panel {
     border: 1px solid #ADFF2F;
+    border-radius: 6px;
     padding: 12px;
-    margin-bottom: 15px;
-    border-radius: 5px;
+    margin: 15px 0;
 }
 
-.panel input {
+.panel label {
     display: block;
-    width: 100%;
-    margin: 8px 0;
+    margin-top: 10px;
 }
 
-.hidden {
-    display: none;
+.form-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.hint {
+    font-size: 12px;
+    color: #b8d889;
 }
 
 #status {
     color: #ADFF2F;
+    overflow-wrap: anywhere;
+}
+
+.hidden {
+    display: none !important;
 }
 
 @media (max-width: 600px) {
     body {
         padding: 6px;
+    }
+
+    h1 {
+        font-size: 20px;
+    }
+
+    .toolbar {
+        gap: 5px;
+    }
+
+    .toolbar button {
+        flex: 1 1 auto;
+        font-size: 11px;
+        padding: 8px 5px;
     }
 
     .gallery {
@@ -117,8 +161,13 @@ button:hover {
         padding: 3px 1px;
     }
 
-    button, input {
-        font-size: 11px;
-        padding: 7px;
+    button,
+    input {
+        font-size: 12px;
+        padding: 8px;
+    }
+
+    .panel {
+        padding: 9px;
     }
 }

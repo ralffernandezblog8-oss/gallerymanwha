@@ -4,21 +4,89 @@ const photoForm = document.getElementById("photoForm");
 const statusText = document.getElementById("status");
 
 let storageFolder = null;
+let storageMode = null;
 let photos = [];
 let selectedPhotos = [];
 let currentMode = "";
 let editingId = null;
 
+const DB_NAME = "PhotoGalleryDB";
+const STORE_NAME = "gallery";
 const DB_FILE = "gallery-data.json";
 
-function createId() {
-    return Date.now().toString() + Math.random().toString(16).slice(2);
+let db;
+let activeImageUrls = [];
+
+// -------------------------
+// INDEXEDDB BROWSER STORAGE
+// -------------------------
+
+function openDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+
+        request.onupgradeneeded = () => {
+            const database = request.result;
+
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+                database.createObjectStore(STORE_NAME);
+            }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
 }
 
-// SELECT STORAGE
-async function selectStorage() {
+function browserGet() {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readonly");
+        const request = transaction.objectStore(STORE_NAME).get("photos");
+
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+function browserSet(data) {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readwrite");
+
+        transaction.objectStore(STORE_NAME).put(data, "photos");
+
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+    });
+}
+
+async function useBrowserStorage() {
+    try {
+        db = await openDatabase();
+        storageFolder = null;
+        storageMode = "browser";
+
+        photos = await browserGet();
+
+        await renderGallery();
+
+        statusText.textContent =
+            "Browser storage active. Photos are saved in this browser on this device.";
+
+    } catch (error) {
+        alert("Unable to open browser storage: " + error.message);
+    }
+}
+
+// -------------------------
+// EXTERNAL FOLDER STORAGE
+// -------------------------
+
+async function selectExternalStorage() {
     if (!window.showDirectoryPicker) {
-        alert("Please use Google Chrome or Microsoft Edge.");
+        alert(
+            "Your browser does not support direct folder storage. " +
+            "Use Browser Storage instead."
+        );
         return;
     }
 
@@ -27,36 +95,31 @@ async function selectStorage() {
             mode: "readwrite"
         });
 
-        await loadGallery();
-        statusText.textContent = "Storage folder selected successfully.";
+        storageMode = "external";
+
+        await loadExternalGallery();
+
+        statusText.textContent =
+            "External folder storage connected successfully.";
+
     } catch (error) {
-        statusText.textContent = "Storage selection cancelled.";
+        if (error.name !== "AbortError") {
+            alert("Unable to access folder: " + error.message);
+        }
     }
 }
 
-// SAVE GALLERY DATA
-async function saveGallery() {
-    if (!storageFolder) return;
-
-    const fileHandle = await storageFolder.getFileHandle(DB_FILE, {
-        create: true
-    });
-
-    const writable = await fileHandle.createWritable();
-    await writable.write(JSON.stringify(photos, null, 2));
-    await writable.close();
-}
-
-// LOAD GALLERY DATA
-async function loadGallery() {
+async function loadExternalGallery() {
     photos = [];
 
     try {
-        const fileHandle = await storageFolder.getFileHandle(DB_FILE);
-        const file = await fileHandle.getFile();
-        const data = JSON.parse(await file.text());
+        const handle = await storageFolder.getFileHandle(DB_FILE);
+        const file = await handle.getFile();
 
-        photos = Array.isArray(data) ? data : [];
+        const savedData = JSON.parse(await file.text());
+
+        photos = Array.isArray(savedData) ? savedData : [];
+
     } catch (error) {
         photos = [];
     }
@@ -64,39 +127,76 @@ async function loadGallery() {
     await renderGallery();
 }
 
-// GET IMAGE
-async function getImageURL(fileName) {
-    const handle = await storageFolder.getFileHandle(fileName);
-    const file = await handle.getFile();
-
-    return URL.createObjectURL(file);
-}
-
-// ADD PHOTO
-async function addPhoto(name, file) {
-    const id = createId();
-    const extension = file.name.split(".").pop();
-    const fileName = id + "." + extension;
-
-    const imageHandle = await storageFolder.getFileHandle(fileName, {
+async function saveExternalGallery() {
+    const handle = await storageFolder.getFileHandle(DB_FILE, {
         create: true
     });
 
-    const writable = await imageHandle.createWritable();
-    await writable.write(file);
+    const writable = await handle.createWritable();
+
+    const savedData = photos.map(photo => ({
+        id: photo.id,
+        name: photo.name,
+        fileName: photo.fileName
+    }));
+
+    await writable.write(JSON.stringify(savedData, null, 2));
     await writable.close();
-
-    photos.push({
-        id: id,
-        name: name,
-        fileName: fileName
-    });
-
-    await saveGallery();
 }
 
-// DISPLAY PHOTOS
+// -------------------------
+// SAVE DATA
+// -------------------------
+
+async function saveGallery() {
+    if (storageMode === "external") {
+        await saveExternalGallery();
+    } else if (storageMode === "browser") {
+        await browserSet(photos);
+    }
+}
+
+// -------------------------
+// IMAGE HELPERS
+// -------------------------
+
+function createId() {
+    return Date.now().toString() +
+        Math.random().toString(16).slice(2);
+}
+
+function clearImageUrls() {
+    for (const url of activeImageUrls) {
+        URL.revokeObjectURL(url);
+    }
+
+    activeImageUrls = [];
+}
+
+async function getPhotoBlob(photo) {
+    if (storageMode === "browser") {
+        return photo.blob;
+    }
+
+    const handle = await storageFolder.getFileHandle(photo.fileName);
+    return await handle.getFile();
+}
+
+async function getImageURL(photo) {
+    const blob = await getPhotoBlob(photo);
+    const url = URL.createObjectURL(blob);
+
+    activeImageUrls.push(url);
+
+    return url;
+}
+
+// -------------------------
+// DISPLAY GALLERY
+// -------------------------
+
 async function renderGallery() {
+    clearImageUrls();
     gallery.innerHTML = "";
 
     for (const photo of photos) {
@@ -108,9 +208,10 @@ async function renderGallery() {
         }
 
         const img = document.createElement("img");
+        img.alt = photo.name;
 
         try {
-            img.src = await getImageURL(photo.fileName);
+            img.src = await getImageURL(photo);
         } catch (error) {
             img.alt = "Image unavailable";
         }
@@ -125,7 +226,9 @@ async function renderGallery() {
         card.addEventListener("click", () => {
             if (currentMode === "edit") {
                 openEditForm(photo);
-            } else if (currentMode === "delete") {
+            }
+
+            if (currentMode === "delete") {
                 toggleSelection(photo.id);
             }
         });
@@ -134,7 +237,133 @@ async function renderGallery() {
     }
 }
 
-// SELECT PHOTOS
+// -------------------------
+// ADD PHOTO
+// -------------------------
+
+async function addPhoto(name, file) {
+    const id = createId();
+
+    if (storageMode === "external") {
+        const extension = file.name.split(".").pop();
+        const fileName = id + "." + extension;
+
+        const handle = await storageFolder.getFileHandle(fileName, {
+            create: true
+        });
+
+        const writable = await handle.createWritable();
+
+        await writable.write(file);
+        await writable.close();
+
+        photos.push({
+            id,
+            name,
+            fileName
+        });
+
+    } else {
+        photos.push({
+            id,
+            name,
+            blob: file
+        });
+    }
+
+    await saveGallery();
+}
+
+// -------------------------
+// EDIT PHOTO
+// -------------------------
+
+function openEditForm(photo) {
+    editingId = photo.id;
+
+    document.getElementById("photoName").value = photo.name;
+    document.getElementById("photoFile").value = "";
+
+    document.getElementById("fileHint").textContent =
+        "Choose a new image only if you want to replace the current one.";
+
+    openForm("Edit Photo");
+}
+
+async function updatePhoto(name, file) {
+    const photo = photos.find(item => item.id === editingId);
+
+    if (!photo) {
+        throw new Error("Photo not found.");
+    }
+
+    photo.name = name;
+
+    if (file) {
+        if (storageMode === "external") {
+            const oldFileName = photo.fileName;
+            const extension = file.name.split(".").pop();
+            const newFileName = photo.id + "." + extension;
+
+            const handle = await storageFolder.getFileHandle(newFileName, {
+                create: true
+            });
+
+            const writable = await handle.createWritable();
+
+            await writable.write(file);
+            await writable.close();
+
+            photo.fileName = newFileName;
+
+            if (oldFileName !== newFileName) {
+                try {
+                    await storageFolder.removeEntry(oldFileName);
+                } catch (error) {
+                    console.warn("Old image file could not be removed.", error);
+                }
+            }
+
+        } else {
+            photo.blob = file;
+        }
+    }
+
+    await saveGallery();
+}
+
+// -------------------------
+// DELETE PHOTOS
+// -------------------------
+
+async function deleteSelectedPhotos() {
+    const selected = [...selectedPhotos];
+
+    for (const id of selected) {
+        const photo = photos.find(item => item.id === id);
+
+        if (photo && storageMode === "external") {
+            try {
+                await storageFolder.removeEntry(photo.fileName);
+            } catch (error) {
+                console.warn("Could not remove image file.", error);
+            }
+        }
+    }
+
+    photos = photos.filter(photo => !selected.includes(photo.id));
+
+    await saveGallery();
+
+    stopSelection();
+
+    statusText.textContent = "Selected photos deleted.";
+}
+
+// -------------------------
+// SELECTION MODE
+// -------------------------
+
 function toggleSelection(id) {
     if (selectedPhotos.includes(id)) {
         selectedPhotos = selectedPhotos.filter(item => item !== id);
@@ -151,33 +380,9 @@ function updateSelectionText() {
         selectedPhotos.length + " photo(s) selected.";
 }
 
-// OPEN FORM
-function openForm(title) {
-    photoForm.classList.remove("hidden");
-    document.getElementById("formTitle").textContent = title;
-}
-
-function closeForm() {
-    photoForm.classList.add("hidden");
-    document.getElementById("photoName").value = "";
-    document.getElementById("photoFile").value = "";
-    editingId = null;
-}
-
-// EDIT PHOTO
-function openEditForm(photo) {
-    editingId = photo.id;
-
-    document.getElementById("photoName").value = photo.name;
-    document.getElementById("photoFile").value = "";
-
-    openForm("Edit Photo");
-}
-
-// START SELECTION
 function startSelection(mode) {
-    if (!storageFolder) {
-        alert("Please select storage folder first.");
+    if (!storageMode) {
+        alert("Please select a storage option first.");
         return;
     }
 
@@ -188,35 +393,19 @@ function startSelection(mode) {
 
     document.getElementById("selectionPanel").classList.remove("hidden");
 
+    document.getElementById("confirmBtn").classList.toggle(
+        "hidden",
+        mode !== "delete"
+    );
+
     document.getElementById("selectionText").textContent =
         mode === "edit"
-        ? "Select one photo to edit."
-        : "Select the photos you want to delete.";
+            ? "Select one photo to edit."
+            : "Select the photos you want to delete.";
 
     renderGallery();
 }
 
-// DELETE PHOTOS
-async function deleteSelectedPhotos() {
-    for (const id of selectedPhotos) {
-        const photo = photos.find(item => item.id === id);
-
-        if (photo) {
-            try {
-                await storageFolder.removeEntry(photo.fileName);
-            } catch (error) {
-                console.warn("Could not delete image file:", error);
-            }
-        }
-    }
-
-    photos = photos.filter(photo => !selectedPhotos.includes(photo.id));
-
-    await saveGallery();
-    stopSelection();
-}
-
-// CANCEL SELECTION
 function stopSelection() {
     currentMode = "";
     selectedPhotos = [];
@@ -226,12 +415,44 @@ function stopSelection() {
     renderGallery();
 }
 
+// -------------------------
+// FORM
+// -------------------------
+
+function openForm(title) {
+    photoForm.classList.remove("hidden");
+    document.getElementById("formTitle").textContent = title;
+}
+
+function closeForm() {
+    photoForm.classList.add("hidden");
+
+    document.getElementById("photoName").value = "";
+    document.getElementById("photoFile").value = "";
+
+    document.getElementById("fileHint").textContent =
+        "Choose an image from your device.";
+
+    editingId = null;
+}
+
+// -------------------------
 // BUTTON EVENTS
-document.getElementById("storageBtn").addEventListener("click", selectStorage);
+// -------------------------
+
+document.getElementById("storageBtn").addEventListener(
+    "click",
+    selectExternalStorage
+);
+
+document.getElementById("browserStorageBtn").addEventListener(
+    "click",
+    useBrowserStorage
+);
 
 document.getElementById("addBtn").addEventListener("click", () => {
-    if (!storageFolder) {
-        alert("Please select storage folder first.");
+    if (!storageMode) {
+        alert("Please select a storage option first.");
         return;
     }
 
@@ -248,9 +469,12 @@ document.getElementById("deleteBtn").addEventListener("click", () => {
     startSelection("delete");
 });
 
-// SAVE OR UPDATE PHOTO
+// -------------------------
+// SAVE BUTTON
+// -------------------------
+
 document.getElementById("saveBtn").addEventListener("click", async () => {
-    if (!storageFolder) return;
+    if (!storageMode) return;
 
     const name = document.getElementById("photoName").value.trim();
     const file = document.getElementById("photoFile").files[0];
@@ -260,45 +484,21 @@ document.getElementById("saveBtn").addEventListener("click", async () => {
         return;
     }
 
+    if (!editingId && !file) {
+        alert("Please select a photo.");
+        return;
+    }
+
     try {
         if (editingId) {
-            const photo = photos.find(item => item.id === editingId);
-
-            if (file) {
-                const oldFileName = photo.fileName;
-                const extension = file.name.split(".").pop();
-                const newFileName = photo.id + "." + extension;
-
-                const handle = await storageFolder.getFileHandle(newFileName, {
-                    create: true
-                });
-
-                const writable = await handle.createWritable();
-                await writable.write(file);
-                await writable.close();
-
-                photo.fileName = newFileName;
-
-                if (oldFileName !== newFileName) {
-                    await storageFolder.removeEntry(oldFileName);
-                }
-            }
-
-            photo.name = name;
-
+            await updatePhoto(name, file);
         } else {
-            if (!file) {
-                alert("Please select a photo.");
-                return;
-            }
-
             await addPhoto(name, file);
         }
 
-        await saveGallery();
-
         closeForm();
         stopSelection();
+
         await renderGallery();
 
         statusText.textContent = "Gallery saved successfully.";
@@ -308,23 +508,44 @@ document.getElementById("saveBtn").addEventListener("click", async () => {
     }
 });
 
-// CANCEL FORM
-document.getElementById("cancelBtn").addEventListener("click", closeForm);
+// -------------------------
+// CANCEL BUTTONS
+// -------------------------
 
+document.getElementById("cancelBtn").addEventListener(
+    "click",
+    closeForm
+);
+
+document.getElementById("cancelSelectionBtn").addEventListener(
+    "click",
+    stopSelection
+);
+
+// -------------------------
 // CONFIRM DELETE
-document.getElementById("confirmBtn").addEventListener("click", async () => {
-    if (currentMode === "delete") {
+// -------------------------
+
+document.getElementById("confirmBtn").addEventListener(
+    "click",
+    async () => {
+        if (currentMode !== "delete") return;
+
         if (selectedPhotos.length === 0) {
             alert("Please select at least one photo.");
             return;
         }
 
-        if (confirm("Are you sure you want to delete the selected photos?")) {
-            await deleteSelectedPhotos();
-            statusText.textContent = "Selected photos deleted.";
+        const confirmed = confirm(
+            "Are you sure you want to delete the selected photos?"
+        );
+
+        if (confirmed) {
+            try {
+                await deleteSelectedPhotos();
+            } catch (error) {
+                alert("Unable to delete photos: " + error.message);
+            }
         }
     }
-});
-
-// CANCEL SELECTION
-document.getElementById("cancelSelectionBtn").addEventListener("click", stopSelection);
+);
