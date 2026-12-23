@@ -1,0 +1,124 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 15px;
+    background: black;
+    color: #ADFF2F;
+    font-family: Arial, sans-serif;
+}
+
+h1 {
+    text-align: center;
+    color: #ADFF2F;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+button, input {
+    padding: 9px;
+    border: 1px solid #ADFF2F;
+    background: black;
+    color: #ADFF2F;
+    border-radius: 5px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover {
+    background: #263800;
+}
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.card {
+    border: 1px solid #ADFF2F;
+    padding: 4px;
+    border-radius: 5px;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.card img {
+    display: block;
+    width: 100%;
+    height: 120px;
+    object-fit: cover;
+}
+
+.photo-name {
+    text-align: center;
+    font-size: 13px;
+    padding: 5px 2px;
+    overflow-wrap: anywhere;
+    color: #ADFF2F;
+}
+
+.card.selected {
+    border: 3px solid yellow;
+    background: #263800;
+}
+
+.panel {
+    border: 1px solid #ADFF2F;
+    padding: 12px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+}
+
+.panel input {
+    display: block;
+    width: 100%;
+    margin: 8px 0;
+}
+
+.hidden {
+    display: none;
+}
+
+#status {
+    color: #ADFF2F;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 6px;
+    }
+
+    .gallery {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 5px;
+    }
+
+    .card {
+        padding: 2px;
+    }
+
+    .card img {
+        height: 65px;
+    }
+
+    .photo-name {
+        font-size: 9px;
+        padding: 3px 1px;
+    }
+
+    button, input {
+        font-size: 11px;
+        padding: 7px;
+    }
+}

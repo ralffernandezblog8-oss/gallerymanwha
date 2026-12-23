@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Photo Gallery</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <h1>MY PHOTO GALLERY</h1>
+
+    <div class="toolbar">
+        <button id="storageBtn">Select Storage</button>
+        <button id="addBtn">Add Photos</button>
+        <button id="editBtn">Edit Photos</button>
+        <button id="deleteBtn">Delete Photos</button>
+    </div>
+
+    <p id="status">Please select a storage folder first.</p>
+
+    <div id="photoForm" class="panel hidden">
+        <h3 id="formTitle">Add Photo</h3>
+
+        <input type="text" id="photoName" placeholder="Enter photo name">
+        <input type="file" id="photoFile" accept="image/*">
+
+        <button id="saveBtn">Save Photo</button>
+        <button id="cancelBtn">Cancel</button>
+    </div>
+
+    <div id="selectionPanel" class="panel hidden">
+        <p id="selectionText">Select a photo.</p>
+        <button id="confirmBtn">Confirm</button>
+        <button id="cancelSelectionBtn">Cancel Selection</button>
+    </div>
+
+    <div id="gallery" class="gallery"></div>
+
+</body>
+</html>
